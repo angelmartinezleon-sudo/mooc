@@ -90,25 +90,28 @@ document.addEventListener('DOMContentLoaded', () => {
     poblarSelectSesiones();
   }
 
-  function poblarSelectSesiones() {
+  function poblarSelectSesiones(mantenerArriba = false) {
     const cursoElegido = selectCurso.value;
     sesionesFiltradas = CATALOGO.filter(s => s.curso === cursoElegido);
     selectSesion.innerHTML = sesionesFiltradas.map((s, idx) => `<option value="${idx}">${s.num_sesion} · ${s.titulo}</option>`).join('');
     if (sesionesFiltradas.length > 0) {
-      renderizarSesion(sesionesFiltradas[0]);
+      renderizarSesion(sesionesFiltradas[0], mantenerArriba);
     }
   }
 
-  selectCurso.addEventListener('change', poblarSelectSesiones);
+  selectCurso.addEventListener('change', () => {
+    poblarSelectSesiones(true);
+  });
 
   selectSesion.addEventListener('change', () => {
     const idx = parseInt(selectSesion.value, 10);
     if (sesionesFiltradas[idx]) {
-      renderizarSesion(sesionesFiltradas[idx]);
+      renderizarSesion(sesionesFiltradas[idx], true);
     }
   });
 
-  function renderizarSesion(s) {
+  function renderizarSesion(s, mantenerEnSelector = false) {
+    const scrollPrevio = window.scrollY;
     sesionActual = s;
     document.getElementById('label-sesion-activa').textContent = `📚 ${s.curso} · ${s.num_sesion}: ${s.titulo}`;
     document.getElementById('vista-titulo').textContent = `${s.num_sesion}: ${s.titulo}`;
@@ -116,9 +119,28 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('vista-multimedia').innerHTML = s.multimedia_html || '';
     document.getElementById('vista-consigna-tarea').innerHTML = s.consigna_tarea || '';
     document.getElementById('vista-reto-gunawardena').innerHTML = s.reto_gunawardena || '';
-    document.getElementById('vista-padlet').innerHTML = s.padlet_html || '';
+
+    const contenedorPadlet = document.getElementById('vista-padlet');
+    contenedorPadlet.innerHTML = s.padlet_html || '';
+
+    // Limpiamos mensajes de estado anteriores al cambiar de sesión
+    const msgEntrega = document.getElementById('mensaje-entrega');
+    if (msgEntrega) msgEntrega.textContent = '';
+    const msgConexion = document.getElementById('estado-conexion');
+    if (msgConexion) msgConexion.textContent = '';
+
     cargarLocal();
     actualizarProgreso();
+
+    // Evita que el iframe del muro o el reajuste de alturas arrastre la pantalla hacia abajo cuando estás en el selector
+    if (mantenerEnSelector) {
+      document.querySelectorAll('.pill[data-target]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.target === 'zona-0');
+      });
+      window.scrollTo({ top: scrollPrevio, behavior: 'instant' });
+      setTimeout(() => window.scrollTo({ top: 0, behavior: 'instant' }), 50);
+      setTimeout(() => window.scrollTo({ top: 0, behavior: 'instant' }), 250);
+    }
   }
 
   function irAZona(idZona) {
@@ -153,7 +175,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-cargar-sesion').addEventListener('click', () => {
     const idx = parseInt(selectSesion.value, 10);
     if (sesionesFiltradas[idx]) {
-      renderizarSesion(sesionesFiltradas[idx]);
+      renderizarSesion(sesionesFiltradas[idx], false);
     }
     const estado = document.getElementById('estado-conexion');
     if (estado) estado.textContent = `✅ ${sesionActual.titulo} cargada.`;
@@ -383,10 +405,10 @@ document.addEventListener('DOMContentLoaded', () => {
         CATALOGO.push(nueva);
         poblarSelectCursos();
         selectCurso.value = nueva.curso;
-        poblarSelectSesiones();
+        poblarSelectSesiones(true);
         const nuevoIdx = sesionesFiltradas.findIndex(s => s.id_unico === nueva.id_unico);
         if (nuevoIdx >= 0) selectSesion.value = String(nuevoIdx);
-        renderizarSesion(nueva);
+        renderizarSesion(nueva, true);
         if (estado) estado.textContent = `✅ Sesión ${nueva.id_unico} publicada y activa.`;
       } else {
         if (estado) estado.textContent = `⚠️ Error: ${data.error || 'No se pudo publicar en la base de datos'}`;
@@ -456,7 +478,11 @@ document.addEventListener('DOMContentLoaded', () => {
     sincronizarCajasTexto();
   }
 
-  inputUsuario.addEventListener('change', cargarLocal);
+  inputUsuario.addEventListener('change', () => {
+    const scrollActual = window.scrollY;
+    cargarLocal();
+    window.scrollTo({ top: scrollActual, behavior: 'instant' });
+  });
 
   document.querySelectorAll('textarea').forEach(el => {
     el.addEventListener('input', guardarLocal);
